@@ -1,79 +1,69 @@
 # jeslxdev/password-scrambler
 
-Lib for PHP 8.4 that provides:
-- Reversible, time-bound password "scrambling" (Base64 -> deterministic shuffle -> AEAD XChaCha20-Poly1305)
-- Non-reversible and recommended Argon2id hasher for persistent storage
-- Key rotation TTL and grace window
-- Token format (versioned, compact, base64url)
+Concise, production-focused PHP library for reversible, time-boxed password tokenization and secure password storage.
 
-See `examples/` and `src/` for usage and implementation.
+What this library provides
+- Deterministic reversible "scrambling" of password strings: Base64 encode -> deterministic shuffle -> AEAD (XChaCha20-Poly1305).
+- Time-boxed keys with TTL and grace window for key rotation.
+- Compact, versioned token format (base64url JSON payload).
+- Argon2id password hashing for long-term storage (recommended).
+- A small PDO-backed repository to persist scrambled tokens without requiring callers to write SQL.
 
-## Quick example
+Requirements
+- PHP >= 8.4
+- ext-sodium
+- ext-json
+- PDO + appropriate driver for your DB (SQLite or MySQL supported by repository code)
+
+Quick usage
+
+1) Create key descriptor and key store
 
 ```php
-use JeslxDev\\PasswordScrambler\\KeyStore\\InMemoryKeyStore;
-use JeslxDev\\PasswordScrambler\\KeyStore\\KeyDescriptor;
-use JeslxDev\\PasswordScrambler\\Cipher\\CipherConfig;
-use JeslxDev\\PasswordScrambler\\Cipher\\PasswordCipher;
+use JeslxDev\PasswordScrambler\KeyStore\KeyDescriptor;
+use JeslxDev\PasswordScrambler\KeyStore\InMemoryKeyStore;
 
-$k = sodium_crypto_secretbox_keygen();
-$kid = substr(bin2hex(sodium_crypto_generichash($k, '', 16)), 0, 8);
-$desc = new KeyDescriptor($kid, base64_encode($k), time(), 86400);
+$master = random_bytes(32);
+$kid = substr(bin2hex(sodium_crypto_generichash($master, '', 16)), 0, 8);
+$desc = new KeyDescriptor($kid, base64_encode($master), time(), 86400);
 $store = new InMemoryKeyStore([$desc]);
-$cfg = new CipherConfig();
-$c = new PasswordCipher($store, $cfg);
-$token = $c->encrypt('my-secret');
-$plain = $c->decrypt($token);
 ```
 
-License: MIT
+2) Encrypt / decrypt
 
-## Security / files that must not be committed
+```php
+use JeslxDev\PasswordScrambler\Cipher\PasswordCipher;
+use JeslxDev\PasswordScrambler\Cipher\CipherConfig;
 
-Keep any secret material out of version control. Typical files to exclude from your repository (and to add to the deploy environment or a secure secret store) include:
-
-- `keys.json`, `keys/*.json` or any file produced by `bin/generate-key.php` that contains master keys.
-- The `vendor/` directory (install dependencies via Composer on CI/deploy).
-- Runtime configuration with secrets (for example `config/*.local.php`, `.env` files containing keys or secrets).
-- OS/IDE/editor files: `.vscode/`, `.idea/`, `*.suo`, `*.swp`
-
-Add a `.gitignore` like the one below to the project root (already included):
-
-```
-# Composer
-vendor/
-composer.lock
-
-# Key material
-keys.json
-keys/
-
-# local config
-.env
-*.local.php
-
-# OS / Editor
-.DS_Store
-.vscode/
-.idea/
-
-# PHPStorm
-/.idea
-
-# Logs and tmp
-logs/
-tmp/
+$cipher = new PasswordCipher($store, new CipherConfig());
+$token = $cipher->encrypt('my-plain-password');
+$plain = $cipher->decrypt($token);
 ```
 
-## Key management
+3) Store tokens with PasswordManager (optional)
 
-This project expects keys to be managed out-of-band from the repository. A safe workflow:
+```php
+use JeslxDev\PasswordScrambler\Storage\DBConfig;
+use JeslxDev\PasswordScrambler\Storage\Database;
+use JeslxDev\PasswordScrambler\Service\PasswordManagerFactory;
 
-1. Keep your master keys in a secure location (HSM, secret manager, or a file with restricted permissions).
-2. Do not commit real key files. Use the provided `keys/example.keys.json` as a template only.
-3. You can generate a key locally using the helper script `bin/generate-key.php` which will write a descriptor to `keys/` by default. Make sure `keys/` is ignored by git (it is in `.gitignore`).
+$db = new Database(new DBConfig('sqlite:/path/to/file.db'));
+$manager = PasswordManagerFactory::createFromDbAndKeyStore($db, $store);
+$manager->store('user-id', 'my-plain-password');
+```
 
-Example `keys/example.keys.json` contains a template `KeyDescriptor` object. Replace `BASE64_MASTER_KEY_PLACEHOLDER` with a real base64-encoded master key and ensure the file permissions are restrictive (chmod 600 on UNIX-like systems).
+Migration
+- A minimal migration helper is available at `bin/migrate.php`. It creates a `user_passwords` table for SQLite or MySQL.
+- For production use, prefer a dedicated migration tool (Phinx, Doctrine Migrations, Flyway, etc.).
 
-When deploying, prefer a secret manager or environment-specific provisioning rather than bundling keys with code.
+Security notes
+- Never commit master key material. Keep keys in an HSM or a secrets manager when possible.
+- The reversible token is intended for workflows that need restoration for a limited time; prefer one-way hashing (Argon2id) when possible.
+
+Testing
+- Unit tests: PHPUnit. An integration test uses SQLite in-memory and will be skipped if the PDO sqlite driver is not present.
+
+License
+- MIT
+
 
