@@ -42,8 +42,8 @@ class PasswordCipher
         $k_time = hash_hkdf('sha256', $ikm, 64, $infoTime, $salt);
 
         // derive separate keys for AEAD and shuffle
-        $k_enc = hash_hkdf('sha256', $k_time, SODIUM_CRYPTO_AEAD_XCHACHA20POLY1305_IETF_KEYBYTES, 'enc', null);
-        $k_shuf = hash_hkdf('sha256', $k_time, 32, 'shuf', null);
+        $k_enc = hash_hkdf('sha256', $k_time, SODIUM_CRYPTO_AEAD_XCHACHA20POLY1305_IETF_KEYBYTES, 'enc', '');
+        $k_shuf = hash_hkdf('sha256', $k_time, 32, 'shuf', '');
 
         // deterministic shuffle of the base64 string
         $shuffled = ShufflePermutation::permute($b64, $k_shuf, $salt, $this->config->shuffleRounds);
@@ -116,8 +116,8 @@ class PasswordCipher
 
         $infoTime = 'pwd-scrambler:time|' . $kid . '|' . $this->config->version . '|' . (int)(intdiv($ts, $this->config->ttlSeconds) * $this->config->ttlSeconds);
         $k_time = hash_hkdf('sha256', $ikm, 64, $infoTime, $salt);
-        $k_enc = hash_hkdf('sha256', $k_time, SODIUM_CRYPTO_AEAD_XCHACHA20POLY1305_IETF_KEYBYTES, 'enc', null);
-        $k_shuf = hash_hkdf('sha256', $k_time, 32, 'shuf', null);
+        $k_enc = hash_hkdf('sha256', $k_time, SODIUM_CRYPTO_AEAD_XCHACHA20POLY1305_IETF_KEYBYTES, 'enc', '');
+        $k_shuf = hash_hkdf('sha256', $k_time, 32, 'shuf', '');
 
         $aad = pack('C', $this->config->version) . $kid . pack('J', $ts) . $salt . (string)$this->config->associatedData;
 
