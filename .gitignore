@@ -18,3 +18,7 @@ keys/
 # Logs and tmp
 logs/
 tmp/
+
+# PHPUnit
+.phpunit.result.cache
+.phpunit.cache/

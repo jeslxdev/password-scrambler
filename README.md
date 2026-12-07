@@ -10,7 +10,7 @@ What this library provides
 - A small PDO-backed repository to persist scrambled tokens without requiring callers to write SQL.
 
 Requirements
-- PHP >= 8.4
+- PHP >= 8.1
 - ext-sodium
 - ext-json
 - PDO + appropriate driver for your DB (SQLite or MySQL supported by repository code)

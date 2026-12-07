@@ -3,14 +3,17 @@ on: [push, pull_request]
 jobs:
   test:
     runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        php: ["8.1", "8.2", "8.3", "8.4"]
     steps:
       - uses: actions/checkout@v4
       - name: Setup PHP
         uses: shivammathur/setup-php@v2
         with:
-          php-version: '8.4'
+          php-version: ${{ matrix.php }}
           extensions: sodium, json
       - name: Install deps
-        run: composer install --no-progress --no-suggest
+        run: composer install --no-progress
       - name: Run tests
         run: vendor/bin/phpunit --configuration phpunit.xml

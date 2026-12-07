@@ -2,7 +2,7 @@ Arquitetura e Requisitos Técnicos
 
 Versão e ambiente
 
-PHP 8.4 estrito.
+PHP 8.1 ou superior.
 
 Extensão sodium (libsodium) obrigatória.
 
