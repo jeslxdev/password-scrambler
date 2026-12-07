@@ -38,10 +38,18 @@ final class PasswordManager
             return false;
         }
 
-        if ($stored->passwordHash !== null && $this->hasher->verify($plainPassword, $stored->passwordHash)) {
+        // the hash is the source of truth once it exists
+        if ($stored->passwordHash !== null) {
+            if (!$this->hasher->verify($plainPassword, $stored->passwordHash)) {
+                return false;
+            }
+            if ($this->hasher->needsRehash($stored->passwordHash)) {
+                $this->repository->save($userId, $stored->scrambledToken, $this->hasher->hash($plainPassword));
+            }
             return true;
         }
 
+        // no hash yet: check the reversible token and create the hash from it
         try {
             $decrypted = $this->cipher->decrypt($stored->scrambledToken);
         } catch (\Throwable $e) {
